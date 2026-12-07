@@ -41,8 +41,9 @@ if ($producto) {
     $descripcion = trim((string) ($producto['descripcion'] ?? ''));
     $seo = seo_producto($producto);
     $foto = seo_foto_producto($producto['foto']);
-    $imagenJpg = $foto !== null ? 'img/productos/' . $foto . '.jpg' : 'img/Ejemplo..jpg';
-    $imagenWebp = $foto !== null ? 'img/productos/' . $foto . '.webp' : 'img/Ejemplo.webp';
+    $fotoDetalle = foto_detalle($foto);
+    $imagenJpg = $fotoDetalle['jpg'];
+    $imagenWebp = $fotoDetalle['webp'];
     $relacionados = productos_relacionados($db, (int) $producto['id'], (int) $producto['categoria_id']);
     $categoriaCatalogo = (int) $producto['categoria_id'];
     $nombreCategoriaCatalogo = $producto['categoria'];

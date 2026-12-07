@@ -54,12 +54,13 @@ La migración se puede repetir. Conserva los descuentos anteriores en porcentaje
 
 ## Páginas de productos y URLs amigables
 
-Al seleccionar una foto en el panel de productos se abre un editor de recorte con proporción libre, cuadrada, horizontal o vertical, zoom y giro. “Recortar foto” también permite editar la foto ya guardada. “Aplicar recorte” actualiza la vista previa; la imagen se guarda al guardar o actualizar el producto. Cancelar conserva la selección anterior y “Deshacer cambios de foto” recupera la foto guardada. Se puede usar la imagen completa. El editor usa Cropper.js 1.6.2 y FontAwesome locales, se adapta al tema del sistema y admite mouse, teclado y gestos táctiles. Los recortes se envían por el mismo campo `foto` como JPEG con fondo blanco y hasta 800 × 800 px, conservando la proporción; el servidor genera JPG y WebP como antes. No requiere migraciones.
+Al seleccionar una foto en el panel de productos se abre un editor de recorte con proporción libre, cuadrada, horizontal o vertical, zoom y giro. “Recortar foto” también permite editar la foto ya guardada. “Aplicar recorte” actualiza la vista previa; la imagen se guarda al guardar o actualizar el producto. Cancelar conserva la selección anterior y “Deshacer cambios de foto” recupera la foto guardada. Se puede usar la imagen completa. El editor usa Cropper.js 1.6.2 y FontAwesome locales, se adapta al tema del sistema y admite mouse, teclado y gestos táctiles. Los recortes se envían por el mismo campo `foto` como JPEG con fondo blanco y hasta 800 × 800 px, conservando la proporción; el servidor genera JPG y WebP como antes. Las fotos se muestran con una marca de agua centrada del logotipo Frani, al 40% del tamaño de la imagen y 30% de opacidad, tanto en las tarjetas del catálogo como en la ficha del producto. Las variantes con marca se generan automáticamente en `img/miniaturas/` e `img/detalle/`; los archivos originales de `img/productos/` quedan limpios para el editor de recortes. No requiere migraciones.
 
 Prueba de guardado de recortes y validación de archivos, con imágenes y directorios temporales:
 
 ```bash
 docker compose exec -T web php /var/www/backup/tests/foto_producto.php
+docker compose exec -T web php /var/www/backup/tests/marca_agua.php
 ```
 
 La portada, cada categoría y las fichas de producto tienen un buscador al comienzo del contenido. Filtra al escribir por palabras del nombre, la descripción o la categoría, sin distinguir mayúsculas ni acentos. La portada busca en todos los productos, incluso los que no aparecen entre las últimas 25 novedades; cada categoría busca solo en sus propios productos. En las fichas busca dentro de la categoría del producto y muestra las mismas tarjetas del catálogo; al limpiar el campo se recupera la ficha original. En los listados, limpiar restaura el listado inicial. No requiere migraciones.

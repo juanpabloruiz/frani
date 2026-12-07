@@ -225,6 +225,79 @@ function numero($valor) {
     return is_numeric($valor) ? $valor : 0;
 }
 
+/**
+ * Superpone el logo de Frani centrado: ocupa como máximo el 40% del ancho y
+ * del alto de la imagen, con una opacidad del 30%. Respeta la transparencia
+ * del PNG original para que solo se vea el trazo del logotipo.
+ */
+function aplicar_marca_agua(GdImage $imagen, int $opacidad = 30): bool
+{
+    $archivoLogo = __DIR__ . '/img/logo.png';
+    if (!is_file($archivoLogo)) {
+        return false;
+    }
+
+    $logo = @imagecreatefrompng($archivoLogo);
+    if (!$logo instanceof GdImage) {
+        return false;
+    }
+
+    $ancho = imagesx($imagen);
+    $alto = imagesy($imagen);
+    $logoAncho = imagesx($logo);
+    $logoAlto = imagesy($logo);
+    if ($ancho < 1 || $alto < 1 || $logoAncho < 1 || $logoAlto < 1) {
+        unset($logo);
+        return false;
+    }
+
+    $escala = min(($ancho * 0.40) / $logoAncho, ($alto * 0.40) / $logoAlto);
+    $marcaAncho = max(1, (int) round($logoAncho * $escala));
+    $marcaAlto = max(1, (int) round($logoAlto * $escala));
+
+    $marca = imagecreatetruecolor($marcaAncho, $marcaAlto);
+    if ($marca === false) {
+        unset($logo);
+        return false;
+    }
+
+    imagealphablending($marca, false);
+    imagesavealpha($marca, true);
+    imagefilledrectangle($marca, 0, 0, $marcaAncho, $marcaAlto,
+        imagecolorallocatealpha($marca, 0, 0, 0, 127));
+    imagecopyresampled($marca, $logo, 0, 0, 0, 0,
+        $marcaAncho, $marcaAlto, $logoAncho, $logoAlto);
+
+    // GD usa alfa de 0 (opaco) a 127 (transparente). Se reduce la opacidad
+    // conservando la forma y los bordes suavizados del logo.
+    $factor = max(0, min(100, $opacidad)) / 100;
+    for ($y = 0; $y < $marcaAlto; $y++) {
+        for ($x = 0; $x < $marcaAncho; $x++) {
+            $rgba = imagecolorat($marca, $x, $y);
+            $alfa = ($rgba >> 24) & 0x7F;
+            $alfaNuevo = 127 - (int) round((127 - $alfa) * $factor);
+            imagesetpixel($marca, $x, $y, imagecolorallocatealpha(
+                $marca,
+                ($rgba >> 16) & 0xFF,
+                ($rgba >> 8) & 0xFF,
+                $rgba & 0xFF,
+                $alfaNuevo
+            ));
+        }
+    }
+
+    $x = (int) round(($ancho - $marcaAncho) / 2);
+    $y = (int) round(($alto - $marcaAlto) / 2);
+
+    imagealphablending($imagen, true);
+    imagesavealpha($imagen, false);
+    $aplicada = imagecopy($imagen, $marca, $x, $y, 0, 0, $marcaAncho, $marcaAlto);
+
+    unset($marca, $logo);
+
+    return $aplicada;
+}
+
 function subir_foto(array $archivo, string $directorio): ?string
 {
     if ($archivo['error'] !== UPLOAD_ERR_OK) {
@@ -300,9 +373,69 @@ function subir_foto(array $archivo, string $directorio): ?string
 }
 
 /**
+ * Guarda en JPG y WebP una copia de la imagen con la marca de agua centrada.
+ * Sirve para las fotos de detalle sin tocar el archivo original, que sigue
+ * limpio para el editor de recortes del panel.
+ */
+function generar_variante_marca_agua(string $origen, string $destinoBase): bool
+{
+    if (!is_file($origen)) {
+        return false;
+    }
+
+    $info = @getimagesize($origen);
+    if ($info === false || empty($info['mime'])) {
+        return false;
+    }
+
+    $imagen = match ($info['mime']) {
+        'image/jpeg' => @imagecreatefromjpeg($origen),
+        'image/png'  => @imagecreatefrompng($origen),
+        'image/webp' => @imagecreatefromwebp($origen),
+        default      => false,
+    };
+    if (!$imagen instanceof GdImage) {
+        return false;
+    }
+
+    if (!aplicar_marca_agua($imagen)) {
+        unset($imagen);
+        return false;
+    }
+
+    $directorio = dirname($destinoBase);
+    if (!is_dir($directorio)) {
+        @mkdir($directorio, 0755, true);
+    }
+    $temporalJpg = @tempnam($directorio, '.detalle-');
+    $temporalWebp = @tempnam($directorio, '.detalle-');
+    if ($temporalJpg === false || $temporalWebp === false) {
+        unset($imagen);
+        return false;
+    }
+
+    $okJpg = imagejpeg($imagen, $temporalJpg, 90);
+    $okWebp = function_exists('imagewebp') && imagewebp($imagen, $temporalWebp, 90);
+    $ok = $okJpg && $okWebp
+        && @chmod($temporalJpg, 0644) && @chmod($temporalWebp, 0644)
+        && rename($temporalJpg, $destinoBase . '.jpg')
+        && rename($temporalWebp, $destinoBase . '.webp');
+
+    if (!$ok) {
+        @unlink($temporalJpg);
+        @unlink($temporalWebp);
+    }
+    unset($imagen);
+
+    return $ok;
+}
+
+/**
  * Recorta una imagen desde el centro con proporción 3:4 y guarda las dos
- * variantes (JPG y WebP) de 600x800 px. El resultado se escribe primero en
- * archivos temporales para que una petición nunca sirva una miniatura a medias.
+ * variantes (JPG y WebP) de 600x800 px. La marca de agua se aplica después
+ * del recorte para que siempre ocupe el 40% de la imagen visible. El resultado
+ * se escribe primero en archivos temporales para que una petición nunca sirva
+ * una miniatura a medias.
  */
 function generar_recorte_3x4(string $origen, string $destinoBase): bool
 {
@@ -350,6 +483,7 @@ function generar_recorte_3x4(string $origen, string $destinoBase): bool
     $blanco = imagecolorallocate($salida, 255, 255, 255);
     imagefilledrectangle($salida, 0, 0, 600, 800, $blanco);
     imagecopyresampled($salida, $imagen, 0, 0, $x, $y, 600, 800, $anchoRecorte, $altoRecorte);
+    aplicar_marca_agua($salida);
 
     $directorio = dirname($destinoBase);
     if (!is_dir($directorio)) {
@@ -394,34 +528,73 @@ function foto_tarjeta(?string $foto): array
         $nombre = basename($foto);
         if (preg_match('/\A[A-Za-z0-9_-]+\.?\z/', $nombre) === 1) {
             $origen = __DIR__ . '/img/productos/' . $nombre . '.jpg';
-            $destino = $directorio . '/' . $nombre . '-3x4';
+            $destino = $directorio . '/' . $nombre . '-3x4-marca';
             if (is_file($origen) && (!is_file($destino . '.jpg') || !is_file($destino . '.webp')
                 || filemtime($origen) > filemtime($destino . '.jpg'))) {
                 generar_recorte_3x4($origen, $destino);
             }
             if (is_file($destino . '.jpg') && is_file($destino . '.webp')) {
+                $version = (string) filemtime($destino . '.jpg');
                 return [
-                    'jpg' => base_path($prefijoUrl . $nombre . '-3x4.jpg'),
-                    'webp' => base_path($prefijoUrl . $nombre . '-3x4.webp'),
+                    'jpg' => base_path($prefijoUrl . $nombre . '-3x4-marca.jpg') . '?v=' . $version,
+                    'webp' => base_path($prefijoUrl . $nombre . '-3x4-marca.webp') . '?v=' . $version,
                 ];
             }
         }
     }
 
     $origen = __DIR__ . '/img/Ejemplo..jpg';
-    $destino = $directorio . '/Ejemplo-3x4';
+    $destino = $directorio . '/Ejemplo-3x4-marca';
     if (is_file($origen) && (!is_file($destino . '.jpg') || !is_file($destino . '.webp')
         || filemtime($origen) > filemtime($destino . '.jpg'))) {
         generar_recorte_3x4($origen, $destino);
     }
     if (is_file($destino . '.jpg') && is_file($destino . '.webp')) {
+        $version = (string) filemtime($destino . '.jpg');
         return [
-            'jpg' => base_path($prefijoUrl . 'Ejemplo-3x4.jpg'),
-            'webp' => base_path($prefijoUrl . 'Ejemplo-3x4.webp'),
+            'jpg' => base_path($prefijoUrl . 'Ejemplo-3x4-marca.jpg') . '?v=' . $version,
+            'webp' => base_path($prefijoUrl . 'Ejemplo-3x4-marca.webp') . '?v=' . $version,
         ];
     }
 
     return ['jpg' => base_path('img/Ejemplo..jpg'), 'webp' => base_path('img/Ejemplo.webp')];
+}
+
+/**
+ * Devuelve las URLs JPG y WebP de la foto de detalle con marca de agua. La
+ * variante se genera la primera vez y se vuelve a crear si cambió el original,
+ * así que el archivo de productos queda intacto para el editor de recortes.
+ *
+ * @return array{jpg: string, webp: string}
+ */
+function foto_detalle(?string $foto): array
+{
+    if ($foto !== null && $foto !== '') {
+        $nombre = basename($foto);
+        if (preg_match('/\A[A-Za-z0-9_-]+\.?\z/', $nombre) === 1) {
+            $origen = __DIR__ . '/img/productos/' . $nombre . '.jpg';
+            $destino = __DIR__ . '/img/detalle/' . $nombre . '-marca';
+            if (is_file($origen) && (!is_file($destino . '.jpg') || !is_file($destino . '.webp')
+                || filemtime($origen) > filemtime($destino . '.jpg'))) {
+                generar_variante_marca_agua($origen, $destino);
+            }
+            if (is_file($destino . '.jpg') && is_file($destino . '.webp')) {
+                $version = (string) filemtime($destino . '.jpg');
+                return [
+                    'jpg' => 'img/detalle/' . $nombre . '-marca.jpg?v=' . $version,
+                    'webp' => 'img/detalle/' . $nombre . '-marca.webp?v=' . $version,
+                ];
+            }
+            if (is_file($origen)) {
+                return [
+                    'jpg' => 'img/productos/' . $nombre . '.jpg',
+                    'webp' => 'img/productos/' . $nombre . '.webp',
+                ];
+            }
+        }
+    }
+
+    return ['jpg' => 'img/Ejemplo..jpg', 'webp' => 'img/Ejemplo.webp'];
 }
 
 function eliminar_fotos(string $nombreBase, string $directorio): void
