@@ -1,4 +1,5 @@
 <?php
+/** @var mysqli $db Conexión creada por la página que incluye esta cabecera. */
 $categoriasMenu = $db->query("SELECT id, nombre, uri FROM categorias ORDER BY nombre");
 $usuarioMenu = usuario_actual();
 $paginaActual = basename($_SERVER['SCRIPT_NAME']);
