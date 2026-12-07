@@ -32,9 +32,8 @@ function catalogo_consulta(string $busqueda, ?int $categoriaId): array
     if ($condiciones) {
         $sql .= ' WHERE ' . implode(' AND ', $condiciones);
     }
-    $orden = $categoriaId !== null
-        ? ' ORDER BY p.precio ASC, p.id ASC'
-        : ' ORDER BY GREATEST(COALESCE(p.modificado, p.agregado), p.agregado) DESC, p.id DESC';
+    // Portada y categorías comparten el mismo orden: última edición o inserción.
+    $orden = ' ORDER BY GREATEST(COALESCE(p.modificado, p.agregado), p.agregado) DESC, p.id DESC';
     return ['sql' => $sql, 'orden' => $orden, 'parametros' => $parametros,
         'tiene_palabras' => (bool) $palabras];
 }

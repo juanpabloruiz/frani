@@ -1,9 +1,10 @@
 (() => {
     const controlesConHover = 'a[href], button, input:not([type="hidden"])';
+    const controlesSinSombra = '[data-sin-sombra], .product-card-link';
     const actualizarSombraHover = (evento) => {
         if (evento.pointerType !== 'mouse') return;
         const control = evento.target;
-        if (!control.matches?.(controlesConHover)) return;
+        if (!control.matches?.(controlesConHover) || control.matches(controlesSinSombra)) return;
 
         const mostrarSombra = evento.type === 'pointerenter'
             && !control.matches(':disabled, .disabled, [aria-disabled="true"]');

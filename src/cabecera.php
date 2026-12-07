@@ -5,7 +5,7 @@ $paginaActual = basename($_SERVER['SCRIPT_NAME']);
 $categoriaSeleccionada = (int) ($categoria['id'] ?? $producto['categoria_id'] ?? 0);
 ?>
 <header class="bg-primary p-4 text-white d-none d-md-block">
-    <a class="d-table mx-auto rounded" href="<?= e(base_path()) ?>">
+    <a class="d-table mx-auto rounded" data-sin-sombra href="<?= e(base_path()) ?>">
         <picture>
             <source srcset="<?= e(base_path('img/logo.webp')) ?>" type="image/webp">
             <img src="<?= e(base_path('img/logo.png')) ?>" class="img-fluid mx-auto d-block" fetchpriority="high" width="300" alt="Logotipo Frani">

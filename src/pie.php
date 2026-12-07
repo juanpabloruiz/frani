@@ -7,7 +7,7 @@
 </footer>
 
 <script src="<?= e(base_path('js/bootstrap.bundle.min.js')) ?>"></script>
-<script src="<?= e(base_path('js/catalogo.js?v=8')) ?>"></script>
+<script src="<?= e(base_path('js/catalogo.js?v=9')) ?>"></script>
 </body>
 
 </html>

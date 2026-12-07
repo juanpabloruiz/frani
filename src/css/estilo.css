@@ -40,12 +40,13 @@
 .product-card-link {
   color: var(--bs-body-color);
   text-decoration: none;
-  box-shadow: 0 3px 12px rgba(80, 80, 80, 0.12);
+  box-shadow: 0 0 14px rgba(0, 0, 0, 0.18);
   transition: box-shadow 0.2s ease;
 }
 
 .product-card-link:hover {
   color: var(--bs-body-color);
+  box-shadow: 0 0 22px rgba(0, 0, 0, 0.35);
 }
 
 .product-card-link:focus-visible {

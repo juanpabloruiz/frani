@@ -134,11 +134,13 @@ try {
     verificar_busqueda_igual(['tesoro-juguete'], uris_busqueda($db, 'tesoro', 2), 'Cada categoría conserva su alcance');
     $generales = catalogo_productos($db, '', 1)->fetch_all(MYSQLI_ASSOC);
     verificar_busqueda_igual(28, count($generales), 'Categoría sin búsqueda muestra todos sus productos');
-    verificar_busqueda_igual('tesoro-antiguo', $generales[0]['uri'], 'Categoría ordena por precio ascendente');
-    $precios = array_map('floatval', array_column($generales, 'precio'));
-    $preciosOrdenados = $precios;
-    sort($preciosOrdenados);
-    verificar_busqueda_igual($preciosOrdenados, $precios, 'Todos los precios de categoría están ordenados');
+    $novedadesCategoria = array_reverse(array_map(
+        static fn (int $numero): string => 'reciente-' . sprintf('%02d', $numero),
+        range(1, 27)
+    ));
+    $novedadesCategoria[] = 'tesoro-antiguo';
+    verificar_busqueda_igual($novedadesCategoria, array_column($generales, 'uri'),
+        'Categoría ordena por última edición o inserción, igual que la portada');
     $paginaInicio = pagina_busqueda($db);
     verificar_busqueda_igual($inicio, $paginaInicio['uris'], 'Primera página mantiene las novedades');
     verificar_busqueda_igual(29, $paginaInicio['total'], 'El total de portada incluye productos posteriores a los primeros 25');
@@ -150,7 +152,7 @@ try {
         'Desplazamiento mayor al catálogo conserva total y termina');
     $paginaGeneral = pagina_busqueda($db, '', 1);
     verificar_busqueda_igual(array_slice(array_column($generales, 'uri'), 0, 25), $paginaGeneral['uris'],
-        'Categoría entrega el primer lote en orden de precio');
+        'Categoría entrega el primer lote en el mismo orden de novedades');
     verificar_busqueda_igual(28, $paginaGeneral['total'], 'El total de categoría excluye las demás');
     verificar_busqueda_igual(array_slice(array_column($generales, 'uri'), 25), pagina_busqueda($db, '', 1, 25)['uris'],
         'Categoría entrega los productos restantes');
@@ -227,8 +229,8 @@ try {
         $offsetPagina = $pagina['siguiente'];
     } while ($offsetPagina !== null);
     verificar_busqueda_igual([25, 25, 1], array_map('count', $paginasCategoria), 'Último lote de categoría termina con sus filas reales');
-    verificar_busqueda_igual(array_slice($lotes, 0, 51), array_merge(...$paginasCategoria),
-        'Empates de precio mantienen orden estable por ID y excluyen otras categorías');
+    verificar_busqueda_igual(array_reverse(array_slice($lotes, 0, 51)), array_merge(...$paginasCategoria),
+        'Empates de fecha mantienen orden estable por ID y excluyen otras categorías');
     verificar_busqueda_igual(51, pagina_busqueda($db, '', 5)['total'], 'Categoría vacía de búsqueda también se pagina');
     verificar_busqueda_igual(['uris' => [], 'total' => 0, 'siguiente' => null], pagina_busqueda($db, 'lote ausente', 5),
         'La búsqueda paginada sin coincidencias finaliza');
