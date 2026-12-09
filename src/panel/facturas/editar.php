@@ -34,16 +34,8 @@ if (!empty($factura['detalle'])) {
     }
 }
 
-// Las ventas anteriores almacenaban un porcentaje. Al editarlas se muestra
-// su importe equivalente, calculado sobre los precios originales del detalle.
-$descuentoImporte = $factura['descuento_importe'];
-if ($descuentoImporte === null && (float) $factura['descuento'] > 0) {
-    $subtotalOriginal = array_sum(array_map(
-        static fn(array $item): float => $item['cantidad'] * $item['precio'],
-        $items
-    ));
-    $descuentoImporte = round($subtotalOriginal * (float) $factura['descuento'] / 100, 2);
-}
+$descuentoPorcentaje = $factura['descuento'];
+$descuentoImporte = (float) $descuentoPorcentaje > 0 ? null : $factura['descuento_importe'];
 
 $productos = [];
 $res = $db->query("SELECT id, producto, precio FROM productos ORDER BY producto ASC");
@@ -152,14 +144,7 @@ unset($item);
                             step="0.01" min="0" readonly>
                     </div>
 
-                    <div class="mb-3">
-                        <label for="descuento" class="form-label">Descuento</label>
-                        <div class="input-group">
-                            <span class="input-group-text">$</span>
-                            <input type="number" id="descuento" name="descuento" class="form-control" min="0" step="0.01"
-                                value="<?= e(numero_limpio($descuentoImporte)) ?>">
-                        </div>
-                    </div>
+                    <?php require __DIR__ . '/_campos_descuento.php'; ?>
 
                     <div class="mb-3">
                         <label class="form-label">Total</label>
@@ -236,6 +221,7 @@ unset($item);
     </div>
 
     <script src="<?= e(base_path('js/bootstrap.bundle.min.js')) ?>"></script>
+    <script src="<?= e(base_path('js/descuentos-venta.js')) ?>"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const itemsCards = document.getElementById("itemsCards");
@@ -247,19 +233,11 @@ unset($item);
             const transferenciaField = document.getElementById("transferencia");
             const efectivo2Field = document.getElementById("efectivo2");
             const transferencia2Field = document.getElementById("transferencia2");
-            const descuentoField = document.getElementById("descuento");
             const filaPago2 = document.getElementById("filaPago2");
             let productos = <?= $productosJSON ?>;
             let itemIndex = 0;
 
-            function updateTotal() {
-                const subtotal = Array.from(document.querySelectorAll(".subtotal"))
-                    .reduce((sum, input) => sum + parseFloat(input.value || 0), 0);
-                const descuento = Math.max(0, parseFloat(descuentoField.value) || 0);
-                descuentoField.max = subtotal.toFixed(2);
-                totalField.value = Math.max(0, subtotal - descuento).toFixed(2);
-                updateDeuda();
-            }
+            const updateTotal = configurarDescuentosVenta(totalField, updateDeuda);
 
             function updateDeuda() {
                 const total = parseFloat(totalField.value) || 0;
@@ -283,7 +261,6 @@ unset($item);
             transferenciaField.addEventListener("input", updateDeuda);
             efectivo2Field.addEventListener("input", updateDeuda);
             transferencia2Field.addEventListener("input", updateDeuda);
-            descuentoField.addEventListener("input", updateTotal);
 
             function crearFila(selectId, cantidad, precio) {
                 const index = itemIndex;

@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS `facturas` (
   `efectivo` DECIMAL(10,2) DEFAULT NULL,
   `transferencia` DECIMAL(10,2) DEFAULT NULL,
   `deuda` DECIMAL(10,2) DEFAULT NULL,
-  `descuento` TINYINT UNSIGNED NULL DEFAULT NULL,
+  `descuento` DECIMAL(5,2) UNSIGNED NULL DEFAULT NULL,
   `descuento_importe` DECIMAL(10,2) NULL DEFAULT NULL,
   `detalle` TEXT NOT NULL,
   `observaciones` TEXT DEFAULT NULL,

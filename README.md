@@ -44,13 +44,14 @@ docker compose up -d --build
 
 ## Actualización de descuentos
 
-Antes de actualizar una instalación existente, agregar el campo de descuento en pesos:
+Para actualizar una instalación existente, aplicar las migraciones de descuentos:
 
 ```bash
 docker compose exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"' < migrations/20261006_descuento_importe.sql
+docker compose exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"' < migrations/20261209_descuento_porcentaje.sql
 ```
 
-La migración se puede repetir. Conserva los descuentos anteriores en porcentaje; al editar esas ventas se muestra su importe equivalente. Las ventas nuevas guardan el descuento en pesos, con centavos.
+Las migraciones se pueden repetir. Nueva venta y Editar venta admiten descuentos en pesos o en porcentaje, con hasta dos decimales. Al abrir una venta se muestra el porcentaje si quedó registrado. Las ventas que solo guardaron el importe muestran el descuento en pesos.
 
 ## Páginas de productos y URLs amigables
 

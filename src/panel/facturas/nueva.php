@@ -64,13 +64,7 @@ $categorias = $db->query("SELECT id, nombre FROM categorias ORDER BY nombre ASC"
                             step="0.01" min="0">
                     </div>
 
-                    <div class="mb-3">
-                        <label for="descuento" class="form-label">Descuento</label>
-                        <div class="input-group">
-                            <span class="input-group-text">$</span>
-                            <input type="number" id="descuento" name="descuento" class="form-control" min="0" step="0.01">
-                        </div>
-                    </div>
+                    <?php require __DIR__ . '/_campos_descuento.php'; ?>
 
                     <div class="mb-3">
                         <label class="form-label">Total</label>
@@ -147,6 +141,7 @@ $categorias = $db->query("SELECT id, nombre FROM categorias ORDER BY nombre ASC"
 
     <script src="<?= e(base_path('js/bootstrap.bundle.min.js')) ?>"></script>
     <script src="<?= e(base_path('js/selector-producto.js')) ?>"></script>
+    <script src="<?= e(base_path('js/descuentos-venta.js')) ?>"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const itemsCards = document.getElementById("itemsCards");
@@ -155,18 +150,10 @@ $categorias = $db->query("SELECT id, nombre FROM categorias ORDER BY nombre ASC"
             const deudaField = document.getElementById("deuda");
             const efectivoField = document.getElementById("efectivo");
             const transferenciaField = document.getElementById("transferencia");
-            const descuentoField = document.getElementById("descuento");
             let itemIndex = 0;
             let productosCache = null;
 
-            function updateTotal() {
-                const subtotal = Array.from(document.querySelectorAll(".subtotal"))
-                    .reduce((sum, input) => sum + parseFloat(input.value || 0), 0);
-                const descuento = Math.max(0, parseFloat(descuentoField.value) || 0);
-                descuentoField.max = subtotal.toFixed(2);
-                totalField.value = Math.max(0, subtotal - descuento).toFixed(2);
-                updateDeuda();
-            }
+            const updateTotal = configurarDescuentosVenta(totalField, updateDeuda);
 
             function updateDeuda() {
                 const total = parseFloat(totalField.value) || 0;
@@ -180,7 +167,6 @@ $categorias = $db->query("SELECT id, nombre FROM categorias ORDER BY nombre ASC"
             deudaField.addEventListener("input", updateDeuda);
             efectivoField.addEventListener("input", updateDeuda);
             transferenciaField.addEventListener("input", updateDeuda);
-            descuentoField.addEventListener("input", updateTotal);
 
             async function cargarProductos() {
                 if (!productosCache) {

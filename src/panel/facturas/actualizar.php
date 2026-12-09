@@ -16,6 +16,7 @@ $observacionesDB = $observaciones !== '' ? $observaciones : null;
 $efectivo = sumar_montos([$_POST['efectivo'] ?? '', $_POST['efectivo2'] ?? '']);
 $transferencia = sumar_montos([$_POST['transferencia'] ?? '', $_POST['transferencia2'] ?? '']);
 $descuentoSolicitado = max(0, round((float) (monto_post($_POST['descuento'] ?? '') ?? 0), 2));
+$descuentoPorcentaje = min(100, max(0, round(monto_post($_POST['descuento_porcentaje'] ?? '') ?? 0, 2)));
 $subtotal = 0.0;
 $detalleItems = [];
 
@@ -57,9 +58,13 @@ if ($id <= 0 || $detalleItems === []) {
 
 // Recalcular en el servidor para guardar el mismo importe que muestra el formulario.
 $subtotal = round($subtotal, 2);
+if ($descuentoPorcentaje > 0) {
+    $descuentoSolicitado = round($subtotal * $descuentoPorcentaje / 100, 2);
+}
 $descuento = min($subtotal, $descuentoSolicitado);
 $total = round(max(0, $subtotal - $descuento), 2);
 $descuento = $descuento > 0 ? $descuento : null;
+$descuentoPorcentaje = $descuentoPorcentaje > 0 ? $descuentoPorcentaje : null;
 $deuda = round(max(0, $total - (float) $efectivo - (float) $transferencia), 2);
 $deuda = $deuda > 0 ? $deuda : null;
 
@@ -67,10 +72,10 @@ $detalle = implode(', ', $detalleItems);
 
 $stmt = $db->prepare(
     "UPDATE facturas
-    SET nombre = ?, detalle = ?, total = ?, efectivo = ?, transferencia = ?, deuda = ?, descuento = NULL, descuento_importe = ?, observaciones = ?
+    SET nombre = ?, detalle = ?, total = ?, efectivo = ?, transferencia = ?, deuda = ?, descuento = ?, descuento_importe = ?, observaciones = ?
     WHERE id = ?"
 );
-$stmt->bind_param('ssdddddsi', $nombre, $detalle, $total, $efectivo, $transferencia, $deuda, $descuento, $observacionesDB, $id);
+$stmt->bind_param('ssddddddsi', $nombre, $detalle, $total, $efectivo, $transferencia, $deuda, $descuentoPorcentaje, $descuento, $observacionesDB, $id);
 $stmt->execute();
 $stmt->close();
 

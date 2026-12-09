@@ -14,6 +14,7 @@ $observacionesDB = $observaciones !== '' ? $observaciones : null;
 $efectivo = monto_post($_POST['efectivo'] ?? '');
 $transferencia = monto_post($_POST['transferencia'] ?? '');
 $descuentoSolicitado = max(0, round((float) (monto_post($_POST['descuento'] ?? '') ?? 0), 2));
+$descuentoPorcentaje = min(100, max(0, round(monto_post($_POST['descuento_porcentaje'] ?? '') ?? 0, 2)));
 $subtotal = 0.0;
 $detalleItems = [];
 $productosVendidos = [];
@@ -57,9 +58,13 @@ if ($detalleItems === []) {
 
 // Recalcular en el servidor para guardar el mismo importe que muestra el formulario.
 $subtotal = round($subtotal, 2);
+if ($descuentoPorcentaje > 0) {
+    $descuentoSolicitado = round($subtotal * $descuentoPorcentaje / 100, 2);
+}
 $descuento = min($subtotal, $descuentoSolicitado);
 $total = round(max(0, $subtotal - $descuento), 2);
 $descuento = $descuento > 0 ? $descuento : null;
+$descuentoPorcentaje = $descuentoPorcentaje > 0 ? $descuentoPorcentaje : null;
 $deuda = round(max(0, $total - (float) $efectivo - (float) $transferencia), 2);
 $deuda = $deuda > 0 ? $deuda : null;
 
@@ -76,8 +81,8 @@ if ($nombre !== '') {
     $stmtCliente->close();
 }
 
-$stmt = $db->prepare("INSERT INTO facturas (nombre, total, efectivo, transferencia, deuda, descuento_importe, detalle, observaciones) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-$stmt->bind_param('sdddddss', $nombre, $total, $efectivo, $transferencia, $deuda, $descuento, $detalle, $observacionesDB);
+$stmt = $db->prepare("INSERT INTO facturas (nombre, total, efectivo, transferencia, deuda, descuento, descuento_importe, detalle, observaciones) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+$stmt->bind_param('sddddddss', $nombre, $total, $efectivo, $transferencia, $deuda, $descuentoPorcentaje, $descuento, $detalle, $observacionesDB);
 $stmt->execute();
 $stmt->close();
 
